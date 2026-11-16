@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=https://platform.claude.com/schemas/ant/beta/environment.json
+name: upgrade-runner
+config:
+  type: self_hosted            # tools run on your worker host; without a worker the session waits in the queue

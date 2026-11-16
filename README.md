@@ -49,7 +49,8 @@ templates/
 │   └── devops-general/
 ├── managed-agents/                # Claude Managed Agents (scheduled, self-hosted)
 │   ├── terraform-drift/           # Daily read-only plan + drift triage (self-hosted worker, plan-only role)
-│   └── k8s-upgrade-readiness/     # Weekly upgrade-readiness verdict from a worker pod inside the cluster
+│   ├── k8s-upgrade-readiness/     # Weekly upgrade-readiness verdict from a worker pod inside the cluster
+│   └── terraform-provider-upgrade/ # Weekly provider upgrade PR, graded by an outcome rubric (self-hosted)
 ├── subagents/                     # Specialized subagents
 │   ├── k8s-troubleshoot.md        # Kubernetes troubleshooting
 │   ├── terraform-reviewer.md      # Terraform security & cost review

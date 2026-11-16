@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://platform.claude.com/schemas/ant/beta/deployment.json
+# A deployment file is the request body. The outcome replaces the usual user.message:
+# the grader checks the rubric in its own context and sends the agent back until it passes.
+name: Weekly Terraform provider upgrade
+agent: ../agents/tf-upgrade.md
+environment_id: ../environments/upgrade-runner.yaml
+vault_ids:
+  - ../vaults/github-upgrade.yaml
+schedule:
+  type: cron
+  expression: "0 6 * * 1"        # Monday 06:00 UTC
+  timezone: UTC
+budget:
+  type: limit
+  max_list_cost:
+    amount: "1500"               # cents: USD 15 per run, not cumulative
+    currency: USD
+initial_events:
+  - type: user.define_outcome
+    description: >-
+      Upgrade at most ONE Terraform provider in acme/infra and open a pull request to main
+      with the evidence from upgrade-check.sh. Nothing is applied.
+    max_iterations: 4              # default 3, max 20
+    rubric:
+      type: text
+      content: |
+        # Terraform provider upgrade rubric
+
+        ## No-op runs
+        - If provider-scan.sh shows nothing behind (or everything behind is held), the run passes
+          with one message saying so and no branch or PR. The criteria below then do not apply.
+
+        ## Scope
+        - Exactly one provider changes version, and its constraint is updated everywhere it is declared
+        - changed_files holds only *.tf and .terraform.lock.hcl files
+        - A new major starts from the latest version of the previous major in every environment
+
+        ## Evidence (the last upgrade-check.sh JSON pasted in the session)
+        - Every workspace has status "ok" and lock_complete true
+        - validate.error_count is 0 in every workspace, and no warning summary is a deprecation
+          that the provider's upgrade guide lists
+        - tflint.issues and tflint.errors are 0 in every workspace
+        - plan.delete_or_replace is empty, or every address in it is justified in the PR body
+          with the upgrade guide section that causes it
+
+        ## Code
+        - No allow_unsafe_* argument, no new lifecycle ignore_changes, no removed resource block
+        - No terraform apply, import or state command ran in the session
+
+        ## Pull request
+        - A PR to main exists from a deps/<provider>-<version> branch and its URL is in the last message
+        - The PR body lists versions from and to, each breaking change addressed with a link,
+          and the evidence JSON

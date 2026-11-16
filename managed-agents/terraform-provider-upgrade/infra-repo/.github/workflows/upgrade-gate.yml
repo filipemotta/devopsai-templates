@@ -1,0 +1,42 @@
+# The grader is a quality loop, not the gate. This job reruns the same check on the PR.
+name: provider upgrade gate
+on:
+  pull_request:
+    branches: [main]
+    paths: ["envs/**", "modules/**"]
+
+permissions:
+  contents: read
+  id-token: write                # OIDC into the plan-only role (section 5.9.5)
+
+jobs:
+  gate:
+    if: startsWith(github.head_ref, 'deps/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false   # the wrapper rewrites stdout and exit codes
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+      - run: tflint --init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::111122223333:role/terraform-plan-readonly
+          aws-region: us-east-1
+      - name: upgrade-check
+        env:
+          UPGRADE_REPO: ${{ github.workspace }}
+        run: |
+          ./scripts/upgrade-check.sh > evidence.json
+          jq -e '[.workspaces[] | select(.status != "ok" or .lock_complete != true
+                   or .validate.error_count > 0 or .tflint.issues > 0 or .tflint.errors > 0)]
+                 | length == 0' evidence.json
+      - name: replacements need the label
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'replace-approved') }}
+        run: jq -e '[.workspaces[].plan.delete_or_replace[]?] | length == 0' evidence.json

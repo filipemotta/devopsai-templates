@@ -1,0 +1,3 @@
+# Only the name: the token goes in through the CLI, outside git
+# (fine-grained PAT on acme/infra: Contents read/write, Pull requests read/write, Metadata read).
+display_name: github-provider-upgrade-bot

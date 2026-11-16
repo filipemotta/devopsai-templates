@@ -1,0 +1,12 @@
+# upgrades/hold.yaml: versions the agent must not propose. Edited by humans, via PR with CODEOWNERS.
+# The agent reads it; it never writes it. Every hold expires.
+- provider: hashicorp/aws
+  max_version: "5.100.0"         # stay on 5.x until the module refactor lands
+  reason: "v6 region argument conflicts with our multi-provider module; refactor in PR 2031"
+  approved_by: "@acme/platform"
+  expires: 2027-01-31
+- provider: hashicorp/kubernetes
+  max_version: "2.38.0"
+  reason: "waiting for EKS 1.36 upgrade window"
+  approved_by: "@acme/k8s"
+  expires: 2026-12-15
