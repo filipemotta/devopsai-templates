@@ -1,0 +1,8 @@
+# Workloads the agent must not touch, with a reason and an expiry. Humans edit this file.
+holds:
+  - workload: payments/payment-api
+    reason: "Black Friday freeze: sized for peak on purpose"
+    expires: 2026-12-02
+  - workload: search/indexer
+    reason: "JVM with -Xmx fixed at 3g; memory request follows the heap, not the usage"
+    expires: 2027-06-30

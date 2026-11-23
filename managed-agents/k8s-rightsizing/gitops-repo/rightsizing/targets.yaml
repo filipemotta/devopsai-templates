@@ -1,0 +1,24 @@
+# Which workloads the agent may resize, and exactly where their values live.
+# The agent edits nothing outside these files and paths. Owned by the platform team (CODEOWNERS).
+cluster: prod-eu
+targets:
+  - namespace: payments
+    deployment: payment-api
+    container: app
+    file: apps/payments/payment-api/values-prod.yaml
+    path: .resources               # requests/limits block of this container in that file
+    hpa_file: apps/payments/payment-api/hpa.yaml
+    owners: ["acme/payments"]      # requested as PR reviewers
+  - namespace: checkout
+    deployment: checkout-api
+    container: app
+    file: apps/checkout/checkout-api/values-prod.yaml
+    path: .resources
+    hpa_file: apps/checkout/checkout-api/hpa.yaml
+    owners: ["acme/checkout"]
+  - namespace: catalog
+    deployment: catalog-worker
+    container: worker
+    file: apps/catalog/overlays/prod/resources-patch.yaml
+    path: .spec.template.spec.containers[0].resources
+    owners: ["acme/catalog"]

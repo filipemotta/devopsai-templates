@@ -1,0 +1,100 @@
+# The Managed Agents worker runs tools in process, inside this pod. It has NO Kubernetes
+# credentials at all: the only thing it can read is the Prometheus HTTP API, and the only
+# thing it can change is a branch in the GitOps repo (through the GitHub MCP, called by
+# Anthropic with the vault token, not from this pod).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rightsizing
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rightsizing-worker
+  namespace: rightsizing
+automountServiceAccountToken: false     # no token in the pod: kubectl would have nothing to use
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rightsizing-config
+  namespace: rightsizing
+data:
+  PROMETHEUS_URL: http://kube-prometheus-stack-prometheus.monitoring.svc:9090   # your release's Service
+  WINDOW: 14d                   # must fit retention: Prometheus keeps 15d unless you change it
+  MIN_HOURS: "168"
+  PROM_EXTRA_SELECTOR: ""       # e.g. cluster="prod-eu" when Prometheus/Thanos holds several clusters
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rightsizing-worker
+  namespace: rightsizing
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate              # one poller: two sessions writing the same ledger would conflict
+  selector:
+    matchLabels: { app: rightsizing-worker }
+  template:
+    metadata:
+      labels: { app: rightsizing-worker }
+    spec:
+      serviceAccountName: rightsizing-worker
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 90   # the worker flushes memory for up to 30s on SIGTERM
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: registry.example.com/platform/rightsizing-worker:1.0.0   # pin by digest in production
+          envFrom:
+            - configMapRef: { name: rightsizing-config }
+          env:
+            - name: HOME
+              value: /tmp
+            - name: ANTHROPIC_ENVIRONMENT_ID
+              valueFrom: { secretKeyRef: { name: anthropic-environment, key: id } }
+            - name: ANTHROPIC_ENVIRONMENT_KEY
+              valueFrom: { secretKeyRef: { name: anthropic-environment, key: key } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: workspace, mountPath: /workspace }
+            - { name: memory, mountPath: /mnt/memory }     # writable parent; the worker creates the store dir
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: workspace, emptyDir: {} }
+        - { name: memory, emptyDir: {} }      # a restarted pod starts clean: no leftover store dirs
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rightsizing-worker
+  namespace: rightsizing
+spec:
+  podSelector:
+    matchLabels: { app: rightsizing-worker }
+  policyTypes: ["Ingress", "Egress"]
+  ingress: []                   # the worker only polls outward
+  egress:
+    - ports:                    # DNS
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:                       # Prometheus only, on its API port; check the pod labels of your install
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: prometheus }
+      ports:
+        - { protocol: TCP, port: 9090 }
+    - ports:                    # Anthropic API. NetworkPolicy cannot filter by FQDN: use an egress
+        - { protocol: TCP, port: 443 }   # proxy or an FQDN-aware CNI to narrow it to api.anthropic.com

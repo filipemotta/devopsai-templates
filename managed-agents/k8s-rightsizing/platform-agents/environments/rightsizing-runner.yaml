@@ -1,0 +1,4 @@
+# A dedicated environment: its environment key only reaches this agent's queue.
+name: rightsizing-runner
+config:
+  type: self_hosted            # tools run in the rightsizing-worker pod, next to Prometheus
