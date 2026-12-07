@@ -1,0 +1,15 @@
+[Unit]
+Description=PagerDuty to Hermes webhook relay
+After=network-online.target
+
+[Service]
+User=pd-relay
+EnvironmentFile=/srv/hermes-relay/relay.env
+ExecStart=/usr/bin/python3 -I /srv/hermes-relay/pd_relay.py
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

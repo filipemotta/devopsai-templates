@@ -52,6 +52,8 @@ templates/
 │   ├── k8s-upgrade-readiness/     # Weekly upgrade-readiness verdict from a worker pod inside the cluster
 │   ├── terraform-provider-upgrade/ # Weekly provider upgrade PR, graded by an outcome rubric (self-hosted)
 │   └── k8s-rightsizing/           # Weekly CPU/memory request PR to the GitOps repo, from Prometheus usage
+├── bots/                          # Always-on bots (Hermes Agent)
+│   └── hermes-oncall/             # PagerDuty triage in Slack, fixes by approved PR (relay, skill, MCP, workflow)
 ├── subagents/                     # Specialized subagents
 │   ├── k8s-troubleshoot.md        # Kubernetes troubleshooting
 │   ├── terraform-reviewer.md      # Terraform security & cost review

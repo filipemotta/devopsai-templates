@@ -1,0 +1,40 @@
+# new or changed blocks; everything else stays as in the section 4.12 config.yaml
+approvals:
+  mode: manual
+  cron_mode: deny
+  unattended_mode: deny
+  approvers: []                   # only the requester (and admins) can approve
+mcp_servers:
+  pagerduty:
+    command: "uvx"
+    args: ["pagerduty-mcp@1.1.0"]   # no --enable-write-tools: read-only
+    env:
+      PAGERDUTY_USER_API_KEY: "${PAGERDUTY_BOT_TOKEN}"
+    trust: full                   # read-only enforced by flag and by the token user's role
+  fix:
+    command: "uv"
+    args: ["run", "--script", "/opt/data/mcp/dispatch_fix.py"]
+    env:
+      FIX_ALLOWED_REPOS: "acme/checkout-api,acme/payments-api"
+      FIX_GITHUB_TOKEN: "${FIX_GITHUB_TOKEN}"
+    trust: untrusted              # one write tool: every call asks for approval
+slack:
+  require_mention: true
+  channel_skill_bindings:
+    - id: "C0INCIDENTS1"          # the #incidents channel
+      skill: oncall-triage        # same skill when someone mentions the bot in #incidents
+platforms:
+  webhook:
+    enabled: true
+    extra:
+      port: 8644
+      routes:
+        pagerduty-oncall:         # PagerDuty does not sign in Hermes' format: the relay is the only caller of this route
+          events: ["incident.triggered"]
+          signature: generic
+          prompt: "New PagerDuty incident: {incident_id}. Triage it with the oncall-triage skill and reply in its format."   # the relay validated the ID; nothing else from the payload reaches the prompt
+          skills: ["oncall-triage"]
+          toolsets: ["mcp-pagerduty", "mcp-grafana", "mcp-kubernetes"]   # triage tools only; request_fix does not exist here
+          deliver: "slack"
+          deliver_extra:
+            chat_id: "C0INCIDENTS1"
