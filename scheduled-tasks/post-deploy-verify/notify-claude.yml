@@ -1,0 +1,21 @@
+# Add as a job after your production deploy job.
+# Secrets: CLAUDE_VERIFY_FIRE_URL (Fire URL of the scheduled task) and CLAUDE_VERIFY_FIRE_TOKEN (shown once).
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fire the post-deploy verification task
+        env:
+          FIRE_URL: ${{ secrets.CLAUDE_VERIFY_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.CLAUDE_VERIFY_FIRE_TOKEN }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body=$(jq -n --arg t "env=prod sha=$SHA run=$RUN_URL" '{text: $t}')
+          curl -sS --fail-with-body -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d "$body" | jq -r '.claude_code_session_url'

@@ -54,6 +54,10 @@ templates/
 │   └── k8s-rightsizing/           # Weekly CPU/memory request PR to the GitOps repo, from Prometheus usage
 ├── bots/                          # Always-on bots (Hermes Agent)
 │   └── hermes-oncall/             # PagerDuty triage in Slack, fixes by approved PR (relay, skill, MCP, workflow)
+├── claude-tag/                    # Claude Tag (Claude in Slack) admin setup
+│   └── aws-readonly-role/         # Terraform: read-only IAM role via federated agent access (no stored key), with tests
+├── scheduled-tasks/               # Claude Code cloud scheduled tasks (formerly routines)
+│   └── post-deploy-verify/        # API-triggered GO/NO-GO after deploy: prompt, deny rules, CI job
 ├── subagents/                     # Specialized subagents
 │   ├── k8s-troubleshoot.md        # Kubernetes troubleshooting
 │   ├── terraform-reviewer.md      # Terraform security & cost review
