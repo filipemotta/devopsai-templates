@@ -1,0 +1,50 @@
+# Hardening blocks for a Hermes Agent team bot in shared Slack channels.
+# Merge into the config.yaml from section 4.12.5 (read-only bot) and 9.10 (on-call bot).
+# Every key below is documented in the Hermes security and Slack guides; verify the exact
+# tool names your bot exposes with /tools, then test each rule with `hermes approvals test`.
+
+approvals:
+  mode: manual                  # no auxiliary-LLM risk classifier deciding for you
+  cron_mode: deny
+  unattended_mode: deny         # webhook/API turns have nobody to answer: block instantly
+  single_query_mode: deny
+  approvers: ["U0SRELEAD01", "U0SRELEAD02"]   # Slack Member IDs of the on-call leads
+  approvers_only: true          # the requester does not approve their own write
+  shared_chat_always: false     # no "Always Allow" in channels: nothing becomes a permanent rule
+  tools:                        # decided by Hermes from config, never by the model; deny beats --yolo
+    send_message: deny          # the bot never posts to other chats or platforms
+    "mcp_*kubernetes*pods_exec": deny
+    "mcp_*kubernetes*pods_run": deny
+    "mcp_*kubernetes*_delete": deny
+    "mcp_*kubernetes*create_or_update": deny
+    "mcp_*kubernetes*resources_scale": deny
+    "mcp_*kubernetes*helm_install": deny
+    "mcp_*kubernetes*helm_uninstall": deny
+    "mcp_*grafana*create_*": deny
+    "mcp_*grafana*update_*": deny
+    "mcp_*grafana*delete_*": deny
+
+memory:
+  write_approval: true          # chat-originated memory is staged: /memory pending
+skills:
+  write_approval: true          # bot-written skills are staged: /skills pending
+
+unauthorized_dm_behavior: ignore   # strangers get nothing, not even a pairing code
+
+slack:
+  require_mention: true
+  strict_mention: true          # every new channel message needs a fresh @mention
+  allowed_channels:
+    - "C0PLATFORM1"             # #platform-help
+    - "C0INCIDENTS1"            # #incidents
+
+platforms:
+  slack:
+    extra:
+      allow_bots: "none"        # app and Workflow Builder posts never become prompts
+
+security:
+  allow_private_urls: false     # default; keep it explicit so a diff that flips it is obvious
+
+auth:
+  adopt_external_logins: false  # the bot never borrows a Claude Code or Codex CLI login
